@@ -9,6 +9,7 @@ public class Sword : MonoBehaviour
     private HashSet<Damageable> _damagedEntities = new HashSet<Damageable>();
     private Collider _collider;
     private Damageable _ownerDamageable;
+    private AbstractPlayer _ownerPlayer;
 
     public Team Team => _team;
 
@@ -25,10 +26,10 @@ public class Sword : MonoBehaviour
             _team = _ownerDamageable.Team;
         }
 
-        AbstractPlayer parentPlayer = GetComponentInParent<AbstractPlayer>();
-        if (parentPlayer != null)
+        _ownerPlayer = GetComponentInParent<AbstractPlayer>();
+        if (_ownerPlayer != null)
         {
-            _damage = parentPlayer.Damage;
+            _damage = _ownerPlayer.Damage;
         }
     }
 
@@ -38,13 +39,23 @@ public class Sword : MonoBehaviour
         if (damageable != null && damageable.Team != _team && !_damagedEntities.Contains(damageable))
         {
             Collider attackerCollider = _ownerDamageable != null ? _ownerDamageable.Collider : _collider;
-            damageable.TakeDamage(_damage, attackerCollider);
+            damageable.TakeDamage(_damage, attackerCollider, _ownerPlayer);
             _damagedEntities.Add(damageable);
         }
     }
 
     private void OnDisable()
     {
+        ClearHitList();
+    }
+
+    public void ClearHitList()
+    {
         _damagedEntities.Clear();
+        if (_collider != null && _collider.enabled)
+        {
+            _collider.enabled = false;
+            _collider.enabled = true;
+        }
     }
 }

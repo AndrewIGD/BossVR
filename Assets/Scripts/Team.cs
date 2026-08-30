@@ -1,6 +1,6 @@
 public enum Team
 {
-    Player,
-    Enemy,
-    Neutral
+    Red,
+    Blue,
+    Boss
 }

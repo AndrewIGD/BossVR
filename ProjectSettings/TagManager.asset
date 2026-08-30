@@ -13,11 +13,11 @@ TagManager:
   - 
   - Water
   - UI
-  - 
-  - 
-  - 
-  - 
-  - 
+  - PC_Only
+  - VR_Only
+  - Ground
+  - Boss
+  - UIWorld
   - 
   - 
   - 

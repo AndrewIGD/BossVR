@@ -9,7 +9,7 @@ public class DummyController : AbstractController
 
     public override bool GetAttackInput()
     {
-        return true;
+        return false;
     }
 
     public override bool GetSpellInput()

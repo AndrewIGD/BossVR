@@ -20,4 +20,4 @@ MonoBehaviour:
     _prefab: {fileID: 1835354999213522306, guid: a7e50d20ba4d3f0458cdc68f5464b716, type: 3}
   - _name: Healer
     _prefab: {fileID: 1641789312331395225, guid: 0b2d81f1f0a492e4fabdce178579eee4, type: 3}
-  _defaultCharacterName: Archer
+  _defaultCharacterName: 

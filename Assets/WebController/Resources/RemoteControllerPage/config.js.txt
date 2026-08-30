@@ -1,0 +1,9 @@
+const TCP_PORT = <PORT>;
+const PLAYERS_JSON = <PLAYERS_JSON>;
+
+class PlayerPicker {
+    constructor(name, isPicked) {
+        this.name = name;
+        this.isPicked = isPicked;
+    }
+}

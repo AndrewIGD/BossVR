@@ -9,4 +9,15 @@ public class Knight : AbstractPlayer
             BodyAnimator.SetTrigger("shield");
         }
     }
+
+    protected override void PerformAttack()
+    {
+        base.PerformAttack();
+        
+        Sword sword = GetComponentInChildren<Sword>();
+        if (sword != null)
+        {
+            sword.ClearHitList();
+        }
+    }
 }

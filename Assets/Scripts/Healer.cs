@@ -11,6 +11,7 @@ public class Healer : AbstractPlayer
     [SerializeField] private float _healingProjectileSpeed = 15f;
     [SerializeField] private float _healingProjectileUpwardSpeed = 5f;
     [SerializeField] private float _healAmount = 20f;
+    [SerializeField] private AudioClip _healThrowSfx;
     private Damageable _damageable;
 
     protected override void Start()
@@ -43,12 +44,18 @@ public class Healer : AbstractPlayer
             {
                 proj.Team = _damageable.Team;
                 proj.Damage = Damage;
+                proj.SourcePlayer = this;
             }
         }
     }
 
     public void SpawnHealingProjectile()
     {
+        if (_healThrowSfx != null)
+        {
+            AudioSource.PlayClipAtPoint(_healThrowSfx, Vector3.zero);
+        }
+
         if (_healingProjectilePrefab != null && _healingProjectileSpawnPos != null)
         {
             GameObject healingProj = Instantiate(_healingProjectilePrefab, _healingProjectileSpawnPos.position, transform.rotation);
@@ -66,6 +73,7 @@ public class Healer : AbstractPlayer
                 hp.Team = _damageable.Team;
                 hp.HealAmount = _healAmount;
                 hp.Spawner = _damageable;
+                hp.SourcePlayer = this;
             }
         }
     }

@@ -6,8 +6,23 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Main.unity
+    guid: 94d833ab528eeed4c89897b591679a45
+  - enabled: 1
+    path: Assets/Scenes/Calibration.unity
+    guid: ca10fc1f54ed9cc4a9bd40e472f9f05d
+  - enabled: 1
     path: Assets/Scenes/Fight.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Scenes/Lobby.unity
+    guid: 9a05c3fb06317fc4082d5d016b508674
+  - enabled: 1
+    path: Assets/Scenes/Win.unity
+    guid: 49e624302d0a954428c5132f2fd707aa
   m_configObjects:
+    Unity.XR.Oculus.Settings: {fileID: 11400000, guid: d968a2bf2d3ab8748a9f660a6a2ef3ff, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: f01ea7317234a17409996ee2f1afd562, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 6d543bdcab3e9ca488de749a64580edd, type: 2}
   m_UseUCBPForAssetBundles: 0

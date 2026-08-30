@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public abstract class AbstractPlayer : MonoBehaviour
+public abstract class AbstractPlayer : MonoBehaviour, IPickupable
 {
     [SerializeField] private float _spellCooldown;
     [SerializeField] private float _damage;
@@ -9,8 +9,19 @@ public abstract class AbstractPlayer : MonoBehaviour
     [SerializeField] private float _rotationSpeed = 720f;
     [SerializeField] private Animator _legsAnimator;
     [SerializeField] private Animator _bodyAnimator;
+    [SerializeField] private AudioClip _attackSfx;
 
     public float Damage => _damage;
+    public string PlayerName { get; set; }
+    public float SpellCooldownProgress
+    {
+        get
+        {
+            if (_spellCooldown <= 0f) return 1f;
+            float elapsed = Time.time - _lastSpellTime;
+            return Mathf.Clamp01(elapsed / _spellCooldown);
+        }
+    }
     protected Animator BodyAnimator => _bodyAnimator;
 
     private AbstractController _controller;
@@ -18,22 +29,171 @@ public abstract class AbstractPlayer : MonoBehaviour
     private int _attackCombo = 0;
     protected float _lastSpellTime = -Mathf.Infinity;
 
+    private bool _isLaunched;
+    private bool _isPickedUp;
+    private float _launchTime;
+    private bool _hasBounced;
+    private float _halfHeight;
+    private Rigidbody _rb;
+    private Vector3 _prevPos;
+    private Vector3 _kinematicVelocity;
+    private float _lastBonkTime;
+    
+    [SerializeField] private float _launchGravity = 30f;
+    [SerializeField] private float _fallDamageMultiplier = 1f;
+    [SerializeField] private PhysicsDamageConfig _physicsConfig;
+
+    public void Launch(Vector3 velocity)
+    {
+        _isLaunched = true;
+        _launchTime = Time.time;
+        _hasBounced = false;
+        
+        if (_rb != null)
+        {
+            _rb.linearVelocity = velocity;
+        }
+    }
+
+    public void SetPickedUp(bool state)
+    {
+        _isPickedUp = state;
+        _isLaunched = false;
+        if (state) _prevPos = transform.position;
+
+        if (_rb != null)
+        {
+            _rb.isKinematic = state;
+            _rb.useGravity = !state;
+        }
+
+        Collider col = GetComponent<Collider>();
+        if (col != null)
+        {
+            col.isTrigger = state;
+        }
+    }
+
+    public Transform GetTransform()
+    {
+        return transform;
+    }
+
+    public virtual bool CanBePickedUpByBoss()
+    {
+        Damageable dmg = GetComponent<Damageable>();
+        return dmg == null || dmg.Team != Team.Boss;
+    }
+
+    public Vector3 GetVelocity()
+    {
+        return _isPickedUp ? _kinematicVelocity : (_rb != null ? _rb.linearVelocity : Vector3.zero);
+    }
+
     public void SetController(AbstractController controller)
     {
         _controller = controller;
+        if (_controller is RemoteController rc)
+        {
+            rc.OnDisconnected += OnControllerDisconnected;
+        }
+    }
+
+    private void OnControllerDisconnected()
+    {
+        Damageable dmg = GetComponent<Damageable>();
+        if (dmg != null)
+        {
+            dmg.TakeDamage(99999f);
+        }
+    }
+
+    protected virtual void OnDestroy()
+    {
+        if (_controller is RemoteController rc)
+        {
+            rc.OnDisconnected -= OnControllerDisconnected;
+        }
+        
+        var damageable = GetComponent<Damageable>();
+        if (damageable != null)
+        {
+            damageable.OnDie -= HandleDeath;
+            damageable.OnTakeDamage -= HandleTakeDamage;
+        }
     }
 
     protected virtual void Start()
     {
+        _rb = GetComponent<Rigidbody>();
+        
+        var damageable = GetComponent<Damageable>();
+        if (damageable != null)
+        {
+            damageable.OnDie += HandleDeath;
+            damageable.OnTakeDamage += HandleTakeDamage;
+        }
+
         if (_controller == null)
         {
             _controller = new DummyController();
+        }
+
+        Collider col = GetComponent<Collider>();
+        if (col != null)
+        {
+            _halfHeight = col.bounds.extents.y;
+        }
+        else
+        {
+            Renderer modelRenderer = GetComponentInChildren<Renderer>();
+            if (modelRenderer != null)
+            {
+                _halfHeight = modelRenderer.bounds.size.y / 2f;
+            }
+        }
+    }
+
+    private void HandleDeath()
+    {
+        if (_controller is RemoteController remoteController)
+        {
+            remoteController.NotifyDeath();
+        }
+    }
+
+    private void HandleTakeDamage()
+    {
+        if (_controller is RemoteController remoteController)
+        {
+            remoteController.NotifyTakeDamage();
         }
     }
 
     protected virtual void Update()
     {
-        Move(_controller.GetMovementInput());
+        if (transform.position.y < -100f)
+        {
+            var dmg = GetComponent<Damageable>();
+            if (dmg != null && dmg.HealthPercent > 0)
+            {
+                dmg.TakeDamage(99999f);
+            }
+        }
+
+        if (_isPickedUp) return;
+
+        if (_isLaunched)
+        {
+            if (_rb != null)
+            {
+                _rb.AddForce(Vector3.down * _launchGravity, ForceMode.Acceleration);
+            }
+        }
+        else
+        {
+            Move(_controller.GetMovementInput());
+        }
 
         if (_bodyAnimator != null && _bodyAnimator.GetCurrentAnimatorStateInfo(0).IsName("idle"))
         {
@@ -49,6 +209,14 @@ public abstract class AbstractPlayer : MonoBehaviour
         if (_controller.GetSpellInput())
         {
             CastSpell();
+        }
+    }
+
+    public void PlayAttackSfx()
+    {
+        if (_attackSfx != null)
+        {
+            AudioSource.PlayClipAtPoint(_attackSfx, Vector3.zero);
         }
     }
 
@@ -148,4 +316,113 @@ public abstract class AbstractPlayer : MonoBehaviour
     }
 
     protected abstract void PerformSpell();
+
+    protected virtual void FixedUpdate()
+    {
+        if (_isPickedUp)
+        {
+            _kinematicVelocity = (transform.position - _prevPos) / Time.fixedDeltaTime;
+            _prevPos = transform.position;
+        }
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (_isPickedUp && _physicsConfig != null && Time.time - _lastBonkTime > 0.2f)
+        {
+            if (other.CompareTag("Ground") || other.CompareTag("Wall") || other.GetComponentInParent<AbstractPlayer>() != null || other.GetComponentInParent<Throwable>() != null)
+            {
+                IPickupable otherPickup = other.GetComponentInParent<IPickupable>();
+                Rigidbody otherRb = other.attachedRigidbody;
+                
+                Vector3 otherVel = otherPickup != null ? otherPickup.GetVelocity() : (otherRb != null ? otherRb.linearVelocity : Vector3.zero);
+                Vector3 relativeVel = _kinematicVelocity - otherVel;
+                
+                Debug.Log("Bonking " + relativeVel.magnitude);
+                
+                if (relativeVel.magnitude > _physicsConfig.BonkVelocityThreshold)
+                {
+                    _lastBonkTime = Time.time;
+                    float damage = _physicsConfig.BonkDamageMultiplier * relativeVel.magnitude;
+
+                    Damageable otherDmg = other.GetComponentInParent<Damageable>();
+                    if (otherDmg != null && otherDmg.Team != Team.Boss)
+                    {
+                        otherDmg.TakeDamage(damage, null, this);
+                    }
+
+                    Damageable myDmg = GetComponent<Damageable>();
+                    if (myDmg != null)
+                    {
+                        myDmg.TakeDamage(damage, null, other.GetComponentInParent<AbstractPlayer>());
+                    }
+
+                    Throwable otherThrow = other.GetComponentInParent<Throwable>();
+                    if (otherThrow != null) otherThrow.Shatter();
+                }
+            }
+        }
+    }
+
+    protected virtual void OnCollisionEnter(Collision collision)
+    {
+        if (_isLaunched)
+        {
+            float impactMagnitude = collision.relativeVelocity.magnitude;
+
+            if (_physicsConfig != null)
+            {
+                Damageable otherDmg = collision.collider.GetComponentInParent<Damageable>();
+                if (otherDmg != null && otherDmg.Team != Team.Boss)
+                {
+                    otherDmg.TakeDamage(_physicsConfig.BounceDamageMultiplier * impactMagnitude, null, this);
+                }
+
+                if (impactMagnitude > _physicsConfig.BounceThrowableThreshold)
+                {
+                    Throwable otherThrow = collision.collider.GetComponentInParent<Throwable>();
+                    if (otherThrow != null)
+                    {
+                        otherThrow.Shatter();
+                    }
+                }
+            }
+
+            if (collision.gameObject.CompareTag("Ground"))
+            {
+                if (_rb != null)
+                {
+                    _rb.angularVelocity = Vector3.zero;
+                }
+                Vector3 euler = transform.eulerAngles;
+                transform.eulerAngles = new Vector3(0f, euler.y, 0f);
+
+                Damageable myDmg = GetComponent<Damageable>();
+                if (myDmg != null)
+                {
+                    myDmg.TakeDamage(_fallDamageMultiplier * impactMagnitude, null, null);
+                }
+
+                if (Time.time - _launchTime < 1f && !_hasBounced)
+                {
+                    _hasBounced = true;
+                }
+                else
+                {
+                    _isLaunched = false;
+                    if (_rb != null)
+                    {
+                        _rb.linearVelocity = Vector3.zero;
+                        _rb.angularVelocity = Vector3.zero;
+                    }
+                    
+                    if (collision.contactCount > 0)
+                    {
+                        float floorY = collision.GetContact(0).point.y;
+                        transform.position = new Vector3(transform.position.x, floorY + _halfHeight, transform.position.z);
+                    }
+                }
+            }
+        }
+    }
 }

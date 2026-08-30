@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="screen-orientation" content="landscape">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Remote Controller</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- PROMPTS -->
+    <div id="fullscreenPrompt" class="fullscreen-prompt" style="display: none;">
+        <h2>Te rog apasă pe ecran pentru ecran complet</h2>
+        <p>Acest lucru este necesar pentru o experiență completă</p>
+    </div>
+
+    <div id="landscapePrompt" class="fullscreen-prompt" style="display: none;">
+        <h2>Acum întoarce telefonul pe orizontală!</h2>
+    </div>
+
+    <!-- SELECTION SCREEN -->
+    <div id="selectionScreen" class="screen" style="display: none;">
+        <h1>Alege-ți Eroul</h1>
+        <div class="character-options">
+            <button class="char-btn" data-class="Knight">
+                <div class="char-icon knight-icon"></div>
+                <span>Cavaler</span>
+            </button>
+            <button class="char-btn" data-class="Archer">
+                <div class="char-icon archer-icon"></div>
+                <span>Arcaș</span>
+            </button>
+            <button class="char-btn" data-class="Healer">
+                <div class="char-icon healer-icon"></div>
+                <span>Vindecător</span>
+            </button>
+        </div>
+        <div class="input-group">
+            <input type="text" id="playerNameInput" placeholder="Introdu numele tău" maxlength="16">
+        </div>
+        <button id="readyBtn" class="primary-btn" disabled>Gata</button>
+    </div>
+
+    <!-- WAITING SCREEN -->
+    <div id="waitingScreen" class="screen" style="display: none;">
+        <div class="spinner"></div>
+        <h2>Așteptând să înceapă jocul...</h2>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="gameScreen" class="screen" style="display: none;">
+        <!-- HUD -->
+        <div class="hud-top">
+            <h2 id="hudPlayerName">Player</h2>
+        </div>
+
+        <div class="controls-container">
+            <div class="joystick-area" id="joystickArea">
+                <div class="joystick-base" id="joystickBase">
+                    <div class="joystick-knob" id="joystickKnob"></div>
+                </div>
+            </div>
+
+            <div class="action-buttons-area">
+                <button class="game-btn attack-btn" id="btnAttack">
+                    <span class="btn-text">Atac</span>
+                </button>
+                <button class="game-btn skill-btn" id="btnSkill">
+                    <span class="btn-text">Abilitate</span>
+                    <div class="cooldown-pane" id="skillCooldownPane"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEAD SCREEN -->
+    <div id="deadScreen" class="screen" style="display: none;">
+        <h1 class="dead-title">Ai murit!</h1>
+    </div>
+
+    <!-- WIN SCREEN -->
+    <div id="winScreen" class="screen" style="display: none;">
+        <h1 id="winTitle" class="win-title">Joc Terminat</h1>
+        <div id="playerScoresGrid" class="scores-grid"></div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+</body>
+
+</html>

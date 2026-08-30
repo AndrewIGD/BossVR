@@ -7,6 +7,8 @@ public class Projectile : MonoBehaviour
 
     public Team Team { get; set; }
 
+    public AbstractPlayer SourcePlayer { get; set; }
+
     private void Awake()
     {
         _collider = GetComponent<Collider>();
@@ -23,7 +25,7 @@ public class Projectile : MonoBehaviour
         Damageable damageable = other.GetComponent<Damageable>();
         if (damageable != null && damageable.Team != Team)
         {
-            damageable.TakeDamage(Damage, _collider);
+            damageable.TakeDamage(Damage, _collider, SourcePlayer);
             DestroySelf();
         }
     }

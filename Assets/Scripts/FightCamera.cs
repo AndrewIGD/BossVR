@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Linq;
 
 public class FightCamera : MonoBehaviour
 {
@@ -14,11 +15,17 @@ public class FightCamera : MonoBehaviour
     {
         _camera = GetComponent<Camera>();
         _fixedRotation = transform.eulerAngles;
+        _camera.nearClipPlane = 0.01f;
     }
 
     private void Start()
     {
-        _targets = FindObjectsByType<Damageable>(FindObjectsSortMode.None);
+        RefreshTargets();
+    }
+
+    public void RefreshTargets()
+    {
+        _targets = FindObjectsOfType<Damageable>().Where(d => !(d is Cage)).ToArray();
     }
 
     private void LateUpdate()
@@ -34,7 +41,7 @@ public class FightCamera : MonoBehaviour
 
         for (int i = 0; i < _targets.Length; i++)
         {
-            if (_targets[i] != null)
+            if (_targets[i] != null && _targets[i].gameObject.activeInHierarchy)
             {
                 Vector3 pos = _targets[i].transform.position;
                 if (pos.x < minX) minX = pos.x;
@@ -59,7 +66,7 @@ public class FightCamera : MonoBehaviour
 
         for (int i = 0; i < _targets.Length; i++)
         {
-            if (_targets[i] != null)
+            if (_targets[i] != null && _targets[i].gameObject.activeInHierarchy)
             {
                 Vector3 localP = invCamRot * (_targets[i].transform.position - center);
                 

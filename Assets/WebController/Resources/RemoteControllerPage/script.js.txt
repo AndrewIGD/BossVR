@@ -1,0 +1,341 @@
+let socket = null;
+let currentCharacterClass = null;
+let cooldownInterval = null;
+
+const selectionScreen = document.getElementById('selectionScreen');
+const waitingScreen = document.getElementById('waitingScreen');
+const gameScreen = document.getElementById('gameScreen');
+const deadScreen = document.getElementById('deadScreen');
+const winScreen = document.getElementById('winScreen');
+const winGrid = document.getElementById('winGrid');
+
+const charBtns = document.querySelectorAll('.char-btn');
+const playerNameInput = document.getElementById('playerNameInput');
+const readyBtn = document.getElementById('readyBtn');
+
+const btnAttack = document.getElementById('btnAttack');
+const btnSkill = document.getElementById('btnSkill');
+const skillCooldownPane = document.getElementById('skillCooldownPane');
+
+// Joystick
+const joystickArea = document.getElementById('joystickArea');
+const joystickBase = document.getElementById('joystickBase');
+const joystickKnob = document.getElementById('joystickKnob');
+
+let isJoystickActive = false;
+let joystickCenter = { x: 0, y: 0 };
+let joystickTouchId = null;
+const maxJoystickRadius = 100; // 200/2
+
+// Fullscreen
+const fullscreenPrompt = document.getElementById('fullscreenPrompt');
+
+function initFullscreen() {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        fullscreenPrompt.style.display = 'flex';
+    }
+}
+
+fullscreenPrompt.addEventListener('click', () => {
+    let docElm = document.documentElement;
+    if (docElm.requestFullscreen) {
+        docElm.requestFullscreen();
+    } else if (docElm.webkitRequestFullscreen) {
+        docElm.webkitRequestFullscreen();
+    } else if (docElm.mozRequestFullScreen) {
+        docElm.mozRequestFullScreen();
+    } else if (docElm.msRequestFullscreen) {
+        docElm.msRequestFullscreen();
+    }
+    fullscreenPrompt.style.display = 'none';
+});
+
+document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) {
+        fullscreenPrompt.style.display = 'none';
+    }
+});
+
+// Connect to server
+function connect() {
+    socket = new WebSocket(`ws://${window.location.hostname}:${TCP_PORT}`);
+    
+    socket.onopen = () => {
+        console.log("Connected to server");
+        checkReady(); // Update ready button state now that we are connected
+    };
+    
+    socket.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        handleMessage(msg);
+    };
+    
+    socket.onclose = () => {
+        console.log("Disconnected from server");
+        checkReady(); // Disable ready button
+        setTimeout(connect, 2000);
+    };
+}
+
+function handleMessage(msg) {
+    if (msg.type === "assigned_player") {
+        showScreen(waitingScreen);
+    } else if (msg.type === "game_start" || msg.type === "battle_start") {
+        showScreen(gameScreen);
+    } else if (msg.type === "cooldown_start") {
+        startCooldown(msg.duration);
+    } else if (msg.type === "take_damage") {
+        if ("vibrate" in navigator) {
+            navigator.vibrate(200);
+        }
+    } else if (msg.type === "player_dead") {
+        showScreen(deadScreen);
+    } else if (msg.type === "game_over") {
+        buildWinGrid(msg.scores);
+        showScreen(winScreen);
+    } else if (msg.type === "return_to_lobby") {
+        if (socket) {
+            socket.close();
+        }
+        showScreen(selectionScreen);
+        checkReady();
+    }
+}
+
+function buildWinGrid(scores) {
+    if (!winGrid) return;
+    winGrid.innerHTML = '';
+    scores.forEach(s => {
+        const nameDiv = document.createElement('div');
+        nameDiv.textContent = s.name;
+        if (s.team === 'Red') nameDiv.className = 'team-red';
+        else if (s.team === 'Blue') nameDiv.className = 'team-blue';
+        else nameDiv.className = 'team-boss';
+
+        const scoreDiv = document.createElement('div');
+        scoreDiv.textContent = s.score;
+        
+        winGrid.appendChild(nameDiv);
+        winGrid.appendChild(scoreDiv);
+    });
+}
+
+function showScreen(screen) {
+    selectionScreen.style.display = 'none';
+    waitingScreen.style.display = 'none';
+    gameScreen.style.display = 'none';
+    if (deadScreen) deadScreen.style.display = 'none';
+    if (winScreen) winScreen.style.display = 'none';
+    screen.style.display = 'flex';
+}
+
+// Character Selection
+charBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        charBtns.forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        currentCharacterClass = btn.dataset.class;
+        checkReady();
+    });
+});
+
+playerNameInput.addEventListener('input', checkReady);
+
+function checkReady() {
+    const name = playerNameInput.value.trim();
+    const isConnected = socket && socket.readyState === WebSocket.OPEN;
+    if (currentCharacterClass && name.length > 0 && isConnected) {
+        readyBtn.disabled = false;
+    } else {
+        readyBtn.disabled = true;
+    }
+}
+
+readyBtn.addEventListener('click', () => {
+    if (readyBtn.disabled) return;
+    const name = playerNameInput.value.trim();
+    
+    const packet = {
+        type: "pick_player",
+        name: name,
+        characterClass: currentCharacterClass
+    };
+    socket.send(JSON.stringify(packet));
+    readyBtn.disabled = true;
+    
+    // Show waiting screen immediately while waiting for server confirmation
+    showScreen(waitingScreen);
+});
+
+// Action Buttons
+function sendAction(actionType) {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: actionType }));
+    }
+}
+
+btnAttack.addEventListener('touchstart', (e) => { e.preventDefault(); sendAction('attack_start'); });
+btnAttack.addEventListener('mousedown', (e) => { e.preventDefault(); sendAction('attack_start'); });
+btnAttack.addEventListener('touchend', (e) => { e.preventDefault(); sendAction('attack_end'); });
+btnAttack.addEventListener('mouseup', (e) => { e.preventDefault(); sendAction('attack_end'); });
+btnAttack.addEventListener('mouseleave', (e) => { e.preventDefault(); sendAction('attack_end'); });
+btnAttack.addEventListener('touchcancel', (e) => { e.preventDefault(); sendAction('attack_end'); });
+
+btnSkill.addEventListener('touchstart', (e) => { e.preventDefault(); sendAction('spell'); });
+btnSkill.addEventListener('mousedown', (e) => { e.preventDefault(); sendAction('spell'); });
+
+// Cooldown Animation
+function startCooldown(durationSeconds) {
+    if (cooldownInterval) {
+        clearInterval(cooldownInterval);
+    }
+    
+    btnSkill.classList.add('on-cooldown');
+    skillCooldownPane.style.width = '100%';
+    skillCooldownPane.style.right = '0';
+    skillCooldownPane.style.left = 'auto';
+    
+    const startTime = Date.now();
+    const durationMs = durationSeconds * 1000;
+    
+    cooldownInterval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        let remainingPct = 100 - ((elapsed / durationMs) * 100);
+        
+        if (remainingPct <= 0) {
+            remainingPct = 0;
+            clearInterval(cooldownInterval);
+            cooldownInterval = null;
+            btnSkill.classList.remove('on-cooldown');
+        }
+        
+        skillCooldownPane.style.width = `${remainingPct}%`;
+    }, 16);
+}
+
+// Joystick Logic
+joystickArea.addEventListener('touchstart', handleJoystickStart, {passive: false});
+joystickArea.addEventListener('touchmove', handleJoystickMove, {passive: false});
+joystickArea.addEventListener('touchend', handleJoystickEnd);
+joystickArea.addEventListener('touchcancel', handleJoystickEnd);
+
+// Mouse support for testing
+joystickArea.addEventListener('mousedown', handleJoystickStart);
+window.addEventListener('mousemove', handleJoystickMove);
+window.addEventListener('mouseup', handleJoystickEnd);
+
+function handleJoystickStart(e) {
+    e.preventDefault();
+    if (isJoystickActive) return;
+    isJoystickActive = true;
+    
+    let clientX, clientY;
+    if (e.changedTouches) {
+        const touch = e.changedTouches[0];
+        clientX = touch.clientX;
+        clientY = touch.clientY;
+        joystickTouchId = touch.identifier;
+    } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+    }
+    
+    joystickCenter = {
+        x: joystickBase.getBoundingClientRect().left + maxJoystickRadius,
+        y: joystickBase.getBoundingClientRect().top + maxJoystickRadius
+    };
+    
+    updateJoystick(clientX, clientY);
+}
+
+function handleJoystickMove(e) {
+    if (!isJoystickActive) return;
+    e.preventDefault();
+    
+    let clientX, clientY;
+    if (e.changedTouches) {
+        let touch = null;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joystickTouchId) {
+                touch = e.changedTouches[i];
+                break;
+            }
+        }
+        if (!touch) return;
+        clientX = touch.clientX;
+        clientY = touch.clientY;
+    } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+    }
+    
+    updateJoystick(clientX, clientY);
+}
+
+function handleJoystickEnd(e) {
+    if (!isJoystickActive) return;
+    
+    if (e.changedTouches) {
+        let found = false;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joystickTouchId) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) return;
+    }
+
+    isJoystickActive = false;
+    joystickTouchId = null;
+    
+    joystickKnob.style.transform = `translate(-50%, -50%) translate(0px, 0px)`;
+    sendJoystickInput(0, 0);
+}
+
+function updateJoystick(clientX, clientY) {
+    let dx = clientX - joystickCenter.x;
+    let dy = clientY - joystickCenter.y;
+    let distance = Math.sqrt(dx * dx + dy * dy);
+    
+    if (distance > maxJoystickRadius) {
+        dx = (dx / distance) * maxJoystickRadius;
+        dy = (dy / distance) * maxJoystickRadius;
+    }
+    
+    joystickKnob.style.transform = `translate(-50%, -50%) translate(${dx}px, ${dy}px)`;
+    
+    let normalizedX = dx / maxJoystickRadius;
+    let normalizedY = -dy / maxJoystickRadius; // Invert Y so up is positive
+    
+    sendJoystickInput(normalizedX, normalizedY);
+}
+
+let lastJoyTime = 0;
+function sendJoystickInput(x, y) {
+    const now = Date.now();
+    if (now - lastJoyTime > 50 || (x === 0 && y === 0)) {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: "joystick", x: x, y: y }));
+            lastJoyTime = now;
+        }
+    }
+}
+
+// Orientation prompts
+function checkOrientation() {
+    if (window.innerWidth < window.innerHeight) {
+        document.getElementById('landscapePrompt').style.display = 'flex';
+    } else {
+        document.getElementById('landscapePrompt').style.display = 'none';
+    }
+}
+
+window.addEventListener('resize', checkOrientation);
+checkOrientation();
+
+// Show selection screen by default
+showScreen(selectionScreen);
+
+initFullscreen();
+connect();

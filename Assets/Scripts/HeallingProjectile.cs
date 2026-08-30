@@ -3,16 +3,21 @@ using UnityEngine;
 public class HeallingProjectile : MonoBehaviour
 {
     [SerializeField] private float _gravityMultiplier = 1f;
+    [SerializeField] private GameObject _healingEffectPrefab;
+    [SerializeField] private AudioClip _pickupSfx;
 
     public float HealAmount { get; set; }
     public Team Team { get; set; }
     public Damageable Spawner { get; set; }
+
+    public AbstractPlayer SourcePlayer { get; set; }
 
     private float _spawnTime;
     private int _bounces = 0;
     private Rigidbody _rb;
     private Collider _collider;
     private Collider[] _ignoredColliders;
+    private bool _landedEffectSpawned = false;
 
     private void Awake()
     {
@@ -67,7 +72,12 @@ public class HeallingProjectile : MonoBehaviour
         {
             if (damageable != Spawner || Time.time >= _spawnTime + 1f)
             {
-                damageable.Heal(HealAmount);
+                if (_pickupSfx != null)
+                {
+                    AudioSource.PlayClipAtPoint(_pickupSfx, Vector3.zero);
+                }
+
+                damageable.Heal(HealAmount, SourcePlayer);
                 Destroy(gameObject);
                 return;
             }
@@ -82,6 +92,15 @@ public class HeallingProjectile : MonoBehaviour
                 {
                     _rb.isKinematic = true;
                     _rb.linearVelocity = Vector3.zero;
+                }
+
+                if (!_landedEffectSpawned)
+                {
+                    _landedEffectSpawned = true;
+                    if (_healingEffectPrefab != null)
+                    {
+                        GameObject vfx = Instantiate(_healingEffectPrefab, transform.position, Quaternion.identity, transform);
+                    }
                 }
 
                 float halfHeight = _collider != null ? _collider.bounds.extents.y : 0.5f;

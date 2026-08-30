@@ -11,11 +11,14 @@ public class Archer : AbstractPlayer
     [SerializeField] private float _invisibilityOpacity = 0.2f;
     [SerializeField] private Material _transparentMaterialTemplate;
     [SerializeField] private float _invisibleMovementSpeed = 8f;
+    [SerializeField] private GameObject _invisibilityEffectPrefab;
+    [SerializeField] private AudioClip _invisibilitySfx;
 
     private Damageable _damageable;
     private bool _isInvisible;
     private float _invisibilityEndTime;
     private Dictionary<Renderer, Material[]> _originalMaterials = new Dictionary<Renderer, Material[]>();
+    private Dictionary<GameObject, int> _originalLayers = new Dictionary<GameObject, int>();
     private Renderer[] _renderers;
 
     protected override void Start()
@@ -27,6 +30,7 @@ public class Archer : AbstractPlayer
         foreach (var r in _renderers)
         {
             _originalMaterials[r] = r.materials;
+            _originalLayers[r.gameObject] = r.gameObject.layer;
         }
     }
 
@@ -51,10 +55,26 @@ public class Archer : AbstractPlayer
             _isInvisible = true;
             _invisibilityEndTime = Time.time + _invisibilityDuration;
 
+            if (_invisibilityEffectPrefab != null)
+            {
+                GameObject vfx = Instantiate(_invisibilityEffectPrefab, transform.position, Quaternion.identity, transform);
+                Destroy(vfx, 3f);
+            }
+
+            if (_invisibilitySfx != null)
+            {
+                AudioSource.PlayClipAtPoint(_invisibilitySfx, Vector3.zero);
+            }
+
             if (_transparentMaterialTemplate != null)
             {
+                int pcOnlyLayer = LayerMask.NameToLayer("PC_Only");
                 foreach (var r in _renderers)
                 {
+                    if (pcOnlyLayer != -1)
+                    {
+                        r.gameObject.layer = pcOnlyLayer;
+                    }
                     Material[] newMats = new Material[r.materials.Length];
                     for (int i = 0; i < newMats.Length; i++)
                     {
@@ -106,7 +126,17 @@ public class Archer : AbstractPlayer
             {
                 r.materials = origMats;
             }
+            if (_originalLayers.TryGetValue(r.gameObject, out int origLayer))
+            {
+                r.gameObject.layer = origLayer;
+            }
         }
+    }
+
+    public override bool CanBePickedUpByBoss()
+    {
+        if (_isInvisible) return false;
+        return base.CanBePickedUpByBoss();
     }
 
     public void SpawnArrow()
@@ -125,6 +155,7 @@ public class Archer : AbstractPlayer
             {
                 proj.Team = _damageable.Team;
                 proj.Damage = Damage;
+                proj.SourcePlayer = this;
             }
         }
     }
